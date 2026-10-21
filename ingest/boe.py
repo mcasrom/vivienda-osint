@@ -75,8 +75,9 @@ def _es_domingo(d: date) -> bool:
 def ingest(dias: int = 21) -> int:
     c = _con()
     n = 0
-    # reingest autoritativo: la tabla se reconstruye desde la ventana de N días
-    c.execute("DELETE FROM boe")
+    # Upsert acumulativo: no se borra el histórico. Antes se hacía DELETE y las
+    # normas de data/normas.json salían de la ventana de 21 días -> test_datos
+    # fallaba y se bloqueaba la publicación (21-oct-2026).
     hoy = date.today()
     for i in range(dias):
         d = hoy - timedelta(days=i)
