@@ -1008,6 +1008,54 @@ def _mapa_page(geo_path, data_by_cod, nom_by_cod):
                   "compraventas, lanzamientos y ejecuciones por 1.000 viviendas).",
                   "https://vivienda.pruebapublica.com/mapa.html", "Mapa por comunidad autónoma",
                   "Las tasas de vivienda de cada comunidad autónoma, en un mapa.", body)
+_NOV_LABEL = {
+    "precios-ipv": "IPV", "alquiler-ipva": "IPVA", "ipc-vivienda": "IPC",
+    "poder-adquisitivo-vivienda": "poder adquisitivo",
+    "ejecuciones-hipotecarias-ccaa": "ejecuciones",
+    "ejecuciones-hipotecarias-nacional": "ejecuciones",
+    "compraventas-ccaa": "compraventas", "compraventas-nacional": "compraventas",
+    "hipotecas-nacional": "hipotecas",
+    "lanzamientos-ccaa": "lanzamientos", "lanzamientos-cronologia": "lanzamientos",
+    "lanzamientos-causa": "lanzamientos", "lanzamientos-causa-ccaa": "lanzamientos",
+    "viviendas-turisticas-ccaa": "viviendas turísticas", "boe-vivienda": "BOE",
+    "alquiler-serpavi": "SERPAVI", "esfuerzo-alquiler-municipio": "esfuerzo de alquiler",
+}
+_NOV_EXCLUDE = {"estado-fuentes", "punto-control"}
+
+
+def _novedades_html(dp_res, hoy):
+    """Series cuyo md5 difiere del último registrado en historial.json.
+    Si ya se registró hoy (changelog tras publicar), se muestran las de hoy."""
+    cur = {r["name"]: r["hash"].split(":", 1)[-1] for r in dp_res}
+    try:
+        with open(os.path.join(ROOT, "data", "historial.json"), encoding="utf-8") as f:
+            hist = json.load(f)
+    except (OSError, ValueError):
+        hist = []
+    last = {}
+    for e in hist:
+        serie, fecha = e.get("serie"), e.get("fecha", "")
+        if serie and (serie not in last or fecha >= last[serie][0]):
+            last[serie] = (fecha, e.get("md5"))
+    nuevos = [k for k, m in cur.items()
+              if k not in _NOV_EXCLUDE and last.get(k, ("", None))[1] != m[:10]]
+    if not nuevos:
+        nuevos = [e.get("serie") for e in hist
+                  if e.get("fecha") == hoy and e.get("serie") not in _NOV_EXCLUDE]
+    labels = []
+    for k in nuevos:
+        lab = _NOV_LABEL.get(k, k)
+        if lab not in labels:
+            labels.append(lab)
+    if not labels:
+        return ""
+    txt = f"Nuevo dato · {labels[0]}"
+    if len(labels) > 1:
+        txt += f" +{len(labels) - 1}"
+    return ('<a class="novedad" href="#estado" title="Última actualización de datos">'
+            f'<span class="ndot"></span>{txt} ({hoy[8:]}/{hoy[5:7]})</a>')
+
+
 def build():
     v = via.resumen()
     hoy = date.today().isoformat()
@@ -1628,6 +1676,7 @@ def build():
         "https://vivienda.pruebapublica.com/",
         "Datos oficiales de vivienda en España, con fuente y periodo: precio, compraventas, "
         "alquiler, lanzamientos, ejecuciones y viviendas turísticas.")
+    novedades_html = _novedades_html(_dp_res, hoy)
     doc = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="google-site-verification" content="mlyuKtDMOhZ2x2lMrqr-MHT9LeUW8i6uEJw1Sv6AzNY">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -1667,6 +1716,11 @@ def build():
 .nav a{{color:#fff;text-decoration:none;opacity:.9}} .nav a:hover{{opacity:1}} .nav b{{margin-right:auto}}
 .hero{{background:linear-gradient(135deg,#0f766e,#0e7490 70%,#0369a1);color:#fff;padding:40px 20px 52px}}
 .wrap{{max-width:1060px;margin:0 auto;padding:0 20px}} .hero h1{{font-size:2rem;margin:0 0 8px;letter-spacing:-.01em}} .hero p{{margin:0;opacity:.95;max-width:760px}}
+.novedad{{display:inline-flex;align-items:center;gap:7px;margin:0 0 12px;padding:4px 12px;border-radius:999px;background:#ffffff26;border:1px solid #ffffff59;color:#fff;text-decoration:none;font-size:.8rem;font-weight:700;animation:novIn .5s ease-out}}
+.novedad:hover{{background:#ffffff3d;text-decoration:none}}
+.novedad .ndot{{width:6px;height:6px;border-radius:50%;background:#5eead4}}
+@keyframes novIn{{from{{opacity:0;transform:translateY(-4px)}}to{{opacity:1;transform:none}}}}
+@media(prefers-reduced-motion:reduce){{.novedad{{animation:none}}}}
 .inds{{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;max-width:1060px;margin:-32px auto 0;padding:0 20px}}
 .ind{{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:15px 16px;box-shadow:0 4px 14px #0f172a14}}
 .ind .v{{font-size:1.45rem;font-weight:800;color:var(--ink)}} .ind .v small{{font-size:.7rem;color:var(--mut);font-weight:600}}
@@ -1693,6 +1747,7 @@ footer{{max-width:1060px;margin:0 auto;padding:24px 20px 50px;font-size:.8rem;co
 <a href="#indicadores">Indicadores</a><a href="#poder-adquisitivo">Poder adquisitivo</a><a href="#inflacion">Inflación</a><a href="#comparador">Comparador</a><a href="#dicen">Se dice</a><a href="#calendario">Calendario</a><a href="#medidas">Medidas</a><a href="#zmrt">Zonas</a><a href="#metodo">Método</a><a href="#apoyar">Apoyar</a><a href="/fuentes.html">Fuentes</a><a href="/propiedad.html">Propiedad</a><a href="/datos.html">Datos</a><a href="/mapa.html">Mapa</a><a href="/ccaa/">CCAA</a>
 <a href="https://pruebapublica.com" style="opacity:.7">pruebapublica.com</a>{_navshare_home}</div></nav>
 <header class="hero"><div class="wrap">
+{novedades_html}
 <h1>Qué dicen los datos oficiales de vivienda, sin puntuaciones ni atribuciones</h1>
 <p>Cada cifra lleva su unidad, su fuente y su fecha. Las medidas políticas se anotan sobre las series, pero el observatorio <b>no afirma</b> que una medida causara un cambio.</p>
 </div></header>

@@ -168,6 +168,12 @@ python3 -m venv venv && ./venv/bin/pip install -r requirements.txt
 El cron ingiere + regenera y **corre los tests después de cada build**: si la regen
 sale mal, se oye (el fallo va a `logs/` y no solo se ignora).
 
+La portada muestra un **aviso de novedades** («Nuevo dato · BOE (DD/MM)») cuando el
+build detecta una serie cuyo md5 cambió respecto al último registrado en
+`data/historial.json`; si el changelog ya la registró ese día, se mantiene hasta el
+día siguiente. Se excluyen las series derivadas ruidosas (`estado-fuentes`,
+`punto-control`). Enlace: `#estado` (panel «Estado de los datos»).
+
 ## Reproducibilidad y honestidad
 
 - Las salidas generadas (`web/`) están **ignoradas en git** a propósito: el repo es la
